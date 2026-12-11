@@ -40,6 +40,16 @@ Choose matching files in the loaders if your filenames differ. The examples use 
 3. Open **Prompt & reference crops** to inspect the caption and check how active references are numbered. The prompt counts only active donors, in connected output order. If you enable separate crops, wire all four transfer outputs in order to both reference consumers.
 4. Use **Mask** to check coverage and run the workflow.
 
+### Style transfer
+
+Open the two-image example and disable its mug edit. Load the picture to restyle as **Image 1** and a style reference as **Image 2**. Click **Style Transfer** to use the full reference on the whole base image. With multiple references, select the desired image tab first or change **Source image** in the edit.
+
+- Choose **Overall style**, **Palette**, **Lighting**, or **Brushwork & texture**. Add optional style notes for a more specific look.
+- To restyle one region, drag a box on Image 1. **Apply to whole image** resets that selection.
+- To sample just part of the reference, switch to its tab and draw a box. **Use full reference** resets the sample.
+
+The node sends the reference and style instructions to Ideogram. The model determines how closely it follows them. A regional box guides the model, and Snapback can keep changes outside the box. Use **Protect** for areas that must stay unchanged.
+
 ### Masks and protection
 
 - **Enabled** includes the edit in the workflow. Turn it off to skip the edit without deleting it.

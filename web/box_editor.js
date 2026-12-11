@@ -21,6 +21,10 @@ const contains = (box, at) => at.x >= box.x && at.x <= box.x + box.w && at.y >= 
 const donorSlot = (edit) => (DONOR_SLOTS.includes(Number(edit?.source_image)) ? Number(edit.source_image) : 2);
 
 const transferTypes = ["auto", "object", "clothing", "hair", "face", "background", "texture", "style"];
+const styleFocus = { overall: "Overall style", palette: "Palette", lighting: "Lighting", texture: "Brushwork & texture" };
+const wholeImage = () => ({ x: 0, y: 0, w: 1, h: 1 });
+const isWhole = box => box?.x === 0 && box.y === 0 && box.w === 1 && box.h === 1;
+const isStyle = edit => edit?.action === "transfer" && edit.transfer_type === "style";
 function inferredType(edit) {
   if (edit.transfer_type && edit.transfer_type !== "auto") return edit.transfer_type;
   const details = edit.description?.trim().toLowerCase() || "";
@@ -37,6 +41,11 @@ function incomplete(edit) {
 }
 
 function editLabel(edit, showDonorIndex = false) {
+  if (isStyle(edit)) {
+    const scope = !isBox(edit.target) ? "needs destination" : isWhole(edit.target) ? "whole image" : "region";
+    const focus = styleFocus[edit.style_focus] || styleFocus.overall;
+    return `${edit.enabled === false ? "Off · " : ""}Style (Img ${donorSlot(edit)}) · ${focus} · ${scope}`;
+  }
   const title = edit.action === "change"
     ? edit.description?.trim() || edit.subject?.trim() || "Needs an instruction"
     : edit.subject?.trim() || "Untitled";
@@ -207,6 +216,19 @@ function mountEditor(node, stateWidget, root) {
   const typeSelect = element("select");
   for (const kind of transferTypes) typeSelect.append(new Option(kind[0].toUpperCase() + kind.slice(1), kind));
   const typeField = label("Transfer type", typeSelect);
+  const focusSelect = element("select");
+  for (const [value, title] of Object.entries(styleFocus)) focusSelect.append(new Option(title, value));
+  const focusField = label("Style focus", focusSelect);
+  function useWhole(key) {
+    const edit = state.edits[selected];
+    if (!isStyle(edit)) return;
+    const before = stateWidget.value;
+    edit[key] = wholeImage();
+    showEdit(selected, key);
+    commit(before);
+  }
+  const fullSource = button("Use full reference", () => useWhole("source"));
+  const fullTarget = button("Apply to whole image", () => useWhole("target"));
   const options = element("div", "box-metrics");
   function field(container, title, type, max) {
     const input = element("input");
@@ -271,6 +293,7 @@ function mountEditor(node, stateWidget, root) {
   changeOption(expand, "expand");
   changeOption(feather, "feather");
   changeOption(typeSelect, "transfer_type");
+  changeOption(focusSelect, "style_focus");
   changeOption(padding, "crop_padding", true);
   changeOption(individual, "individual_crops", true);
 
@@ -408,8 +431,17 @@ function mountEditor(node, stateWidget, root) {
     toolbar.append(tool);
     actionSelect.append(new Option(name, action));
   }
-  toolbar.append(undo, redo);
-  inspector.append(label("Action", actionSelect), boxField, sourceImageField, typeField, subjectField, descriptionField, options, duplicate, discard);
+  const styleTool = button("Style Transfer", () => {
+    const before = stateWidget.value;
+    const slot = defaultDonor();
+    lastDonor = slot;
+    state.edits.push({ action: "transfer", transfer_type: "style", style_focus: "overall",
+      source_image: slot, subject: "", description: "", source: wholeImage(), target: wholeImage() });
+    showEdit(state.edits.length - 1, "target");
+    commit(before);
+  });
+  toolbar.append(styleTool, undo, redo);
+  inspector.append(label("Action", actionSelect), boxField, sourceImageField, typeField, focusField, fullSource, fullTarget, subjectField, descriptionField, options, duplicate, discard);
   root.append(imageControls, toolbar, viewTools, stage, hint, report, list, inspector, instructions, advanced, preview);
 
   function refreshHint() {
@@ -418,6 +450,11 @@ function mountEditor(node, stateWidget, root) {
       if (view >= 2) hint.textContent = mode === "transfer" ? `Draw around the object on Image ${view}.` : `Choose Transfer to mark an object from Image ${view}.`;
       else if (mode === "transfer") hint.textContent = `Draw a source box on Image ${defaultDonor()} first.`;
       else hint.textContent = actions[mode].hint;
+    } else if (isStyle(edit)) {
+      const area = part === "source" ? "style reference" : "destination";
+      hint.textContent = isWhole(edit[part])
+        ? `Using the entire ${area}. Drag to select a smaller region.`
+        : `Adjust the ${area} box or Shift-drag to redraw it.`;
     } else if (edit.action === "transfer" && part === "target" && !edit.target) {
       hint.textContent = inferredType(edit) === "background" ? "Full background. Draw to limit the area." : "Draw the destination box on Image 1 where the object should appear.";
     } else if (edit.action === "transfer") {
@@ -464,6 +501,10 @@ function mountEditor(node, stateWidget, root) {
       actionSelect.value = edit.action;
       typeField.hidden = edit.action !== "transfer";
       typeSelect.value = edit.transfer_type || "auto";
+      focusField.hidden = fullSource.hidden = fullTarget.hidden = !isStyle(edit);
+      focusSelect.value = edit.style_focus || "overall";
+      fullSource.disabled = isWhole(edit.source);
+      fullTarget.disabled = isWhole(edit.target);
       enabled.checked = edit.enabled !== false;
       locked.checked = !!edit.lock_ratio;
       includeMask.checked = edit.include_mask !== false;
@@ -505,6 +546,12 @@ function mountEditor(node, stateWidget, root) {
         descriptionInput.placeholder = detailName;
       }
       descriptionField.hidden = edit.action === "protect";
+      if (isStyle(edit)) {
+        subjectField.firstElementChild.textContent = "Reference detail (optional)";
+        subjectInput.placeholder = "e.g. the watercolor sky";
+        descriptionField.firstElementChild.textContent = "Style notes (optional)";
+        descriptionInput.placeholder = "e.g. Use soft washes and fine ink outlines";
+      }
     }
     previousEdits.hidden = state.previous_edits.length === 0;
     previousEdits.replaceChildren(element("div", "box-hint", "Previous edits"), ...state.previous_edits.map((item, index) => {
@@ -543,6 +590,8 @@ function mountEditor(node, stateWidget, root) {
     imageStatus.textContent = `Image ${shownDonor} → Image 1`;
     const transfer = toolbar.querySelector('[data-action="transfer"]');
     transfer.disabled = donors.length === 0;
+    styleTool.disabled = transfer.disabled;
+    styleTool.title = styleTool.disabled ? "Connect a style reference to image_2 through image_5" : "Use the selected reference to restyle Image 1";
     transfer.title = donors.length > 0 ? actions.transfer.hint : "Connect image_2..image_5 to transfer an object";
   }
 
@@ -816,7 +865,8 @@ function mountEditor(node, stateWidget, root) {
         key = other.key;
       }
     }
-    const hit = !waitingForTarget && key && !event.shiftKey && hitBox(active[key], at, active.action !== "move" || key === "source");
+    const redrawStyle = isStyle(active) && isWhole(active[part]);
+    const hit = !redrawStyle && !waitingForTarget && key && !event.shiftKey && hitBox(active[key], at, active.action !== "move" || key === "source");
     const clampedAt = { x: clamp(at.x), y: clamp(at.y) };
     const nearImage = at.x >= -0.04 && at.x <= 1.04 && at.y >= -0.04 && at.y <= 1.04;
     if (hit) {
@@ -1008,7 +1058,7 @@ function mountEditor(node, stateWidget, root) {
     if (waiting) messages.push(waiting + " incomplete · skipped");
     if (edits.some(e => e.action === "protect") && !node.outputs?.[8]?.links?.length)
       messages.push("Connect protect_mask to Image Composite Masked after Snapback to restore protected pixels.");
-    const boxes = edits.filter(e => e.action !== "protect" && !incomplete(e) && !(e.action === "transfer" && inferredType(e) === "background")).map(e => e.target || e.source);
+    const boxes = edits.filter(e => e.action !== "protect" && !incomplete(e) && !(e.action === "transfer" && inferredType(e) === "background") && !(isStyle(e) && isWhole(e.target))).map(e => e.target || e.source);
     if (boxes.some((a, i) => boxes.slice(i + 1).some(b => Math.max(a.x,b.x) < Math.min(a.x+a.w,b.x+b.w) && Math.max(a.y,b.y) < Math.min(a.y+a.h,b.y+b.h))))
       messages.push("Overlapping edits");
     const active = state.edits[selected];

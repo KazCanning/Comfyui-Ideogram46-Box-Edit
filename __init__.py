@@ -18,6 +18,12 @@ PRESERVE_FOREGROUND = (
     "Keep the foreground subject's identity, pose, expression, and all unedited foreground details of image 1 unchanged."
 )
 TRANSFER_TYPES = {"object", "clothing", "hair", "face", "background", "texture", "style"}
+STYLE_FOCUS = {
+    "overall": "visual style, including medium, palette, lighting and surface treatment",
+    "palette": "color palette and tonal grading only, keeping the original lighting and texture",
+    "lighting": "lighting direction, contrast and atmosphere only, keeping the original materials and rendering medium",
+    "texture": "brushwork, line quality and surface texture only, keeping the original palette and lighting",
+}
 BACKGROUND_KEYWORDS = ("background", "backdrop", "scenery", "setting", "environment")
 HAIR_KEYWORDS = ("hair", "hairstyle", "haircut", "braid", "ponytail", "bangs", "curls", "wig")
 FULL_FRAME_BOX = (0.0, 0.0, 1.0, 1.0)
@@ -263,6 +269,32 @@ def transfer_references(edits, donors, crop_source=True, state=None):
 
 
 
+def style_instruction(edit, source, target, meta):
+    reference = f"image {meta['prompt_image']}"
+    relative = remap_box_to_crop(source, meta["crop_norm"])
+    if source != FULL_FRAME_BOX and (not meta["cropped"] or meta["count"] > 1):
+        reference = f"the {box_location(relative)} of {reference}"
+    destination = "all of image 1" if target == FULL_FRAME_BOX else f"the {box_location(target)} region of image 1"
+    choice = text_field(edit.get("style_focus"))
+    focus = STYLE_FOCUS.get(choice, STYLE_FOCUS["overall"])
+    subject = text_field(edit.get("subject"))
+    if subject:
+        reference += f" ({subject})"
+    feature = {"palette": "color palette", "lighting": "lighting", "texture": "brushwork and texture"}.get(choice, "visual style")
+    clause = f"apply the {feature} of {reference} to {destination}"
+    parts = [
+        f"Restyle {destination} using the {focus} from {reference}.",
+        "Keep the composition, perspective, subject identities and shapes of image 1 except for separately requested edits.",
+        "Do not import objects, people, text or layout from the style reference.",
+    ]
+    if target != FULL_FRAME_BOX:
+        parts.append("Limit this style change to the specified region and blend its edges naturally.")
+    details = ensure_sentence(text_field(edit.get("description")))
+    if details:
+        parts.append(details)
+    return clause, " ".join(parts)
+
+
 def transfer_instruction(
     subject,
     source,
@@ -293,12 +325,11 @@ def transfer_instruction(
             "Keep the original face, expression, identity and headwear unless separately edited.",
             f"Exclude the face, body, clothing, and background of image {prompt_image}.",
         ]
-    elif kind in {"face", "clothing", "texture", "style"}:
+    elif kind in {"face", "clothing", "texture"}:
         rules = {
             "face": "Match the facial features while keeping the original pose, hair and surrounding details.",
             "clothing": "Replace only the specified garment. Match its cut, fabric, color and pattern. Keep the original pose and body shape.",
             "texture": "Transfer only the surface texture and material. Retain the original shape, silhouette and lighting.",
-            "style": "Transfer only the rendering style and palette. Preserve the original subjects, geometry and composition.",
         }
         parts = [f"Use {source_phrase} as the {kind} reference for this region of image 1.", rules[kind]]
     else:
@@ -322,7 +353,7 @@ def mask_region(edit, box, width, height):
 
 def paint_region(mask, region):
     x1, y1, x2, y2, margin = region
-    if not margin:
+    if not margin or (x1 == y1 == 0 and (y2, x2) == mask.shape[-2:]):
         mask[:, y1:y2, x1:x2] = 1
         return
     _, height, width = mask.shape
@@ -383,7 +414,8 @@ def build_caption(
     regions = []
     protected = []
     transfer_meta = transfer_meta or {}
-    style_change = False
+    styles = []
+    global_style = False
     face_change = False
 
     for edit in edits:
@@ -409,7 +441,21 @@ def build_caption(
             prompt_image = meta["prompt_image"]
             kind = transfer_type(edit)
             bg_edit = kind == "background"
-            style_change |= kind == "style"
+            if kind == "style":
+                clause, desc = style_instruction(edit, source, target, meta)
+                style = {"type": "style", "desc": desc}
+                if target == FULL_FRAME_BOX:
+                    global_style = True
+                else:
+                    style["bbox"] = norm_bbox(target)
+                styles.append(style)
+                if caption_format == "compositional_deconstruction":
+                    elements.append(layout_element(target, desc))
+                summary_clauses.append(clause)
+                magic_lines.append(desc)
+                if edit.get("include_mask", True):
+                    regions.append(mask_region(edit, target, width, height))
+                continue
             face_change |= kind == "face"
             if bg_edit:
                 has_background_change = True
@@ -523,7 +569,8 @@ def build_caption(
             regions.extend(mask_region(edit, box, width, height) for box in boxes)
 
     if summary_clauses:
-        high_level_core = f"Edit image 1 to {join_clauses(summary_clauses)}, keeping the rest of image 1 unchanged."
+        ending = "." if global_style else ", keeping the rest of image 1 unchanged."
+        high_level_core = f"Edit image 1 to {join_clauses(summary_clauses)}{ending}"
     else:
         high_level_core = f"Apply the specified edits to image 1. {PRESERVE_SCENE}"
     high_level = " ".join(filter(None, [ensure_sentence(instructions), high_level_core]))
@@ -531,8 +578,9 @@ def build_caption(
     preserve_content = PRESERVE_FOREGROUND if has_background_change else PRESERVE_CONTENT
     if face_change:
         preserve_content = "Keep all unedited details and the pose of image 1 unchanged."
-    if style_change:
-        preserve_content += " Apply the specified style only inside the selected regions."
+    if styles:
+        preserve_content = "Preserve the composition and all subjects and objects of image 1 except for explicitly requested content edits."
+    keep_style = "Keep the original style outside the specified regions." if styles else PRESERVE_STYLE
     if caption_format == "compositional_deconstruction":
         caption = {
             "high_level_description": high_level,
@@ -544,12 +592,14 @@ def build_caption(
                 "high_level_instruction": high_level,
                 "content_change_instructions": elements,
                 "content_that_stay_the_same": [{"type": "obj", "desc": preserve_content}],
-                "style_change_instructions": [],
-                "style_that_stay_the_same": [] if style_change else [{"type": "style", "desc": PRESERVE_STYLE}],
+                "style_change_instructions": styles,
+                "style_that_stay_the_same": [] if global_style else [{"type": "style", "desc": keep_style}],
             }
         }
 
-    magic_parts = [ensure_sentence(instructions), *magic_lines, "Keep all unedited regions unchanged." if style_change else PRESERVE_SCENE]
+    magic_parts = [ensure_sentence(instructions), *magic_lines]
+    if not global_style:
+        magic_parts.append("Keep all unedited regions unchanged." if styles else PRESERVE_SCENE)
     magic_prompt = " ".join(filter(None, magic_parts))
     return json.dumps(caption, ensure_ascii=False, separators=(",", ":")), regions, protected, magic_prompt
 
@@ -582,7 +632,7 @@ class Ideogram46BoxEditor(io.ComfyNode):
             node_id="Ideogram46BoxEditor",
             display_name="Ideogram 4.6 Box Editor",
             category="image/editing",
-            search_aliases=["bbox", "ideogram", "move object", "resize object", "remove object", "multi image"],
+            search_aliases=["bbox", "ideogram", "move object", "resize object", "remove object", "multi image", "style transfer"],
             description="Draw edits over Image 1 and optionally transfer objects from up to 4 reference images (Images 2–5). Outputs Ideogram 4.6 instruction_caption JSON with bboxes for CLIP Text Encode, cropped transfer references for Set Reference Multi Latent, and a plain-text magic_prompt for Ideogram 4.6 Magic Prompt.",
             inputs=[
                 io.Image.Input("image", tooltip="Image 1 is always the base. Draw destination and single-image edit boxes here."),
