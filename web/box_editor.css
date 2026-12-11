@@ -1,0 +1,219 @@
+.ideogram46-box-editor {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  padding: 7px;
+  color: #e3eeef;
+  background: #172123;
+  border-radius: 8px;
+  font: 12px/1.35 system-ui, sans-serif;
+}
+
+.ideogram46-box-editor [hidden] {
+  display: none;
+}
+
+.ideogram46-box-editor .box-tools,
+.ideogram46-box-editor .box-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ideogram46-box-editor .box-images {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ideogram46-box-editor .box-image-status {
+  color: #b7cace;
+  margin-inline-start: auto;
+}
+
+.ideogram46-box-editor .box-list {
+  max-height: 90px;
+  overflow: auto;
+}
+
+.ideogram46-box-editor .box-list:empty {
+  display: none;
+}
+
+.ideogram46-box-editor .box-list button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ideogram46-box-editor button,
+.ideogram46-box-editor input,
+.ideogram46-box-editor textarea,
+.ideogram46-box-editor select {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 7px;
+  color: inherit;
+  background: #233235;
+  border: 1px solid #435356;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.ideogram46-box-editor button {
+  cursor: pointer;
+}
+
+.ideogram46-box-editor button[aria-pressed="true"] {
+  color: #102724;
+  background: #8bded0;
+  border-color: #8bded0;
+}
+
+.ideogram46-box-editor button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ideogram46-box-editor :is(button, input, textarea, select, canvas):focus-visible {
+  outline: 2px solid #8bded0;
+  outline-offset: 1px;
+}
+
+.ideogram46-box-editor .box-canvas {
+  display: block;
+  height: 100%;
+  width: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ideogram46-box-editor .box-hint {
+  color: #b7cace;
+}
+
+.ideogram46-box-editor .box-inspector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 7px;
+  align-items: end;
+}
+
+.ideogram46-box-editor .box-inspector > label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ideogram46-box-editor .box-inspector > label:has(input, textarea) {
+  grid-column: 1 / -1;
+}
+
+.ideogram46-box-editor .box-inspector > button {
+  justify-self: start;
+}
+
+.ideogram46-box-editor .box-advanced {
+  padding: 5px 7px;
+  border: 1px solid #435356;
+  border-radius: 4px;
+}
+
+.ideogram46-box-editor .box-advanced > summary {
+  cursor: pointer;
+}
+
+.ideogram46-box-editor .box-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.ideogram46-box-editor .box-metrics label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ideogram46-box-editor .box-previous {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.ideogram46-box-editor .box-stage {
+  display: flex;
+  gap: 6px;
+  height: 290px;
+  flex: none;
+}
+.ideogram46-box-editor .box-peer {
+  cursor: pointer;
+  opacity: .88;
+}
+.ideogram46-box-editor .box-stage:has(.box-peer:not([hidden])) .box-canvas:not(.box-peer) {
+  outline: 2px solid #72d9cc;
+}
+.ideogram46-box-editor .box-inspector .box-metrics {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.ideogram46-box-editor input[type="checkbox"] {
+  width: auto;
+  align-self: flex-start;
+  accent-color: #72d9cc;
+}
+.ideogram46-box-editor button.active {
+  color: #102724;
+  background: #8bded0;
+}
+.ideogram46-box-editor .box-tools { align-items: center; }
+.ideogram46-box-editor .box-status { color: #f2c989; }
+.ideogram46-box-editor .box-caption {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  max-height: 240px;
+  overflow: auto;
+}
+.ideogram46-box-editor .box-crops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.ideogram46-box-editor .box-crops canvas {
+  width: 100%;
+  height: 132px;
+  object-fit: contain;
+  background: #101517;
+  border-radius: 6px;
+}
+.box-editor-dialog {
+  width: 96vw;
+  max-width: 96vw;
+  height: 94vh;
+  max-height: 94vh;
+  padding: 6px;
+  background: #172123;
+  border: 1px solid #435356;
+  border-radius: 10px;
+  color-scheme: dark;
+}
+.box-editor-dialog::backdrop { background: #080d10dc; }
+.box-editor-dialog .box-inspector {
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+}
+.box-editor-dialog .box-inspector > label:has(input, textarea),
+.box-editor-dialog .box-inspector .box-metrics {
+  grid-column: span 2;
+}
