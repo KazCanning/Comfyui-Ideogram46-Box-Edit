@@ -21,7 +21,7 @@ Drag a JSON file into ComfyUI. Choose your own pictures in the **Load Image** no
 | Workflow | Images to load | Try it |
 | --- | --- | --- |
 | [1 image](ExampleWorkflows/Ideogram-4.6-1-Image.json) | A desk with a lamp | Recolor the lamp matte teal. |
-| [Local edit](ExampleWorkflows/Ideogram-4.6-Box-Editor-Local.json) | One image | Draw an edit in Box Editor with **In mask** enabled. The mask selects one crop for all edits. Set **Fade px** to soften the blend back into the original. |
+| [Soft-edge local edit](ExampleWorkflows/Ideogram-4.6-Box-Editor-Local.json) | A desk with a lamp | Adjust the sample box around the lamp. It uses **Grow px 32** and **Fade px 40** to blend the edited crop into the original. Set these per box for new edits. |
 | [2 images](ExampleWorkflows/Ideogram-4.6-2-Images.json) | A desk and a mug | Transfer the mug onto the desk. |
 | [3 images](ExampleWorkflows/Ideogram-4.6-3-Images.json) | A desk, a mug, and a plant | Position each object separately on the desk. |
 

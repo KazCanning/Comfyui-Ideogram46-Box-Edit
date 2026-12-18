@@ -251,11 +251,11 @@
         }
       ],
       "widgets_values": [
-        "example.png",
+        "desk.png",
         "image"
       ],
       "widgets_values_named": {
-        "image": "example.png",
+        "image": "desk.png",
         "upload": "image"
       },
       "title": "Image 1 · Base"
@@ -367,12 +367,12 @@
         }
       ],
       "widgets_values": [
-        "{\"edits\":[],\"instructions\":\"\",\"previous_edits\":[]}",
+        "{\"edits\":[{\"action\":\"recolor\",\"subject\":\"desk lamp\",\"description\":\"matte teal\",\"source\":{\"x\":0.08,\"y\":0.14,\"w\":0.31,\"h\":0.55},\"expand\":32,\"feather\":40}],\"instructions\":\"\",\"previous_edits\":[]}",
         true,
         "instruction_caption"
       ],
       "widgets_values_named": {
-        "editor_state": "{\"edits\":[],\"instructions\":\"\",\"previous_edits\":[]}",
+        "editor_state": "{\"edits\":[{\"action\":\"recolor\",\"subject\":\"desk lamp\",\"description\":\"matte teal\",\"source\":{\"x\":0.08,\"y\":0.14,\"w\":0.31,\"h\":0.55},\"expand\":32,\"feather\":40}],\"instructions\":\"\",\"previous_edits\":[]}",
         "crop_transfer_reference": true,
         "caption_format": "instruction_caption"
       },
@@ -465,12 +465,12 @@
         }
       ],
       "widgets_values": [
-        192,
-        768
+        65,
+        512
       ],
       "widgets_values_named": {
-        "padding": 192,
-        "minimum_side": 768
+        "padding": 65,
+        "minimum_side": 512
       },
       "order": 6
     },
@@ -1424,10 +1424,10 @@
       "outputs": [],
       "title": "Workflow Guide",
       "widgets_values": [
-        "## Box Editor • Local edit\n\n1. Load one image. Run once if the editor is blank.\n2. Draw in **Ideogram 4.6 Box Editor** and enter the edit there. Leave **Enabled** and **In mask** checked.\n3. Try **Fade px** of 32 for a soft edge. Use **Grow px** for extra coverage. **Protect** restores areas you want to keep.\n4. Run to save the full-size image.\n\nAll active masks share one crop. Padding adds context only. A blank mask skips generation. Use single-image actions here. Clear old boxes when changing images."
+        "## Box Editor • Soft-edge local edit\n\n1. Load a photo and move the example box over the lamp or another target.\n2. Edit the subject and instruction in **Ideogram 4.6 Box Editor**. Keep **In mask** checked.\n3. The sample box uses **Grow px 32** and **Fade px 40**. Set both on any new boxes for the same blend.\n4. Run to save the full-size result.\n\nAll active edits share a crop. Padding adds context. Use **Protect** to preserve nearby details."
       ],
       "widgets_values_named": {
-        "text": "## Box Editor • Local edit\n\n1. Load one image. Run once if the editor is blank.\n2. Draw in **Ideogram 4.6 Box Editor** and enter the edit there. Leave **Enabled** and **In mask** checked.\n3. Try **Fade px** of 32 for a soft edge. Use **Grow px** for extra coverage. **Protect** restores areas you want to keep.\n4. Run to save the full-size image.\n\nAll active masks share one crop. Padding adds context only. A blank mask skips generation. Use single-image actions here. Clear old boxes when changing images."
+        "text": "## Box Editor • Soft-edge local edit\n\n1. Load a photo and move the example box over the lamp or another target.\n2. Edit the subject and instruction in **Ideogram 4.6 Box Editor**. Keep **In mask** checked.\n3. The sample box uses **Grow px 32** and **Fade px 40**. Set both on any new boxes for the same blend.\n4. Run to save the full-size result.\n\nAll active edits share a crop. Padding adds context. Use **Protect** to preserve nearby details."
       },
       "color": "#222",
       "bgcolor": "#000"
