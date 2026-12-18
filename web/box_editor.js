@@ -105,6 +105,17 @@ function imageUrl({ filename, subfolder = "", type = "input" }) {
   return api.apiURL(`/view?${new URLSearchParams({ filename, subfolder, type })}`);
 }
 
+function previewRequest(url, attempt) {
+  const request = new URL(url, document.baseURI);
+  if (!request.pathname.endsWith("/view") || request.origin !== location.origin) return url;
+  // Comfy's JPEG preview keeps both pixel dimensions. Fall back to the original on the last try.
+  if (attempt < 2 && /\.png$/i.test(request.searchParams.get("filename")) && !request.searchParams.has("preview")) {
+    request.searchParams.set("preview", "jpeg;88");
+  }
+  if (attempt) request.searchParams.set("retry", String(Date.now()));
+  return request.href;
+}
+
 function widgetValue(node, name) {
   return node.widgets?.find((widget) => widget.name === name)?.value;
 }
@@ -758,7 +769,7 @@ function mountEditor(node, stateWidget, root) {
       context.font = "12px system-ui";
       context.fillStyle = "#a8bac1";
       let message = "Connect the image you want to edit";
-      if (imageLoadFailed) message = "Could not load the reference image";
+      if (imageLoadFailed) message = "Image failed to load. Click here to retry.";
       else if (referenceUrl) message = "Loading reference image…";
       else if (inputAt(view)) message = "Run the upstream nodes to create this image";
       context.fillText(message, width / 2, height / 2);
@@ -844,6 +855,11 @@ function mountEditor(node, stateWidget, root) {
     draw();
   }, { passive: false });
   canvas.addEventListener("pointerdown", (event) => {
+    if (imageLoadFailed && event.button === 0) {
+      photos.delete(view);
+      refreshImage();
+      return;
+    }
     if (event.button !== 0 || !imageArea || gesture) return;
     const at = point(event);
     const image = view;
@@ -1122,6 +1138,46 @@ function mountEditor(node, stateWidget, root) {
     }, 170);
   }
 
+  function loadPhoto(slot, photo, attempt = 0) {
+    const img = new Image();
+    photo.img = img;
+    const current = () => !retired && photos.get(slot) === photo && photo.img === img;
+    img.onload = () => {
+      if (!current()) return;
+      clearTimeout(photo.timer);
+      photo.width = img.naturalWidth;
+      photo.height = img.naturalHeight;
+      for (const multiple of photo.multiples) {
+        photo.width = Math.max(multiple, Math.floor(photo.width / multiple) * multiple);
+        photo.height = Math.max(multiple, Math.floor(photo.height / multiple) * multiple);
+      }
+      refreshImage();
+      if (slot !== view) draw();
+    };
+    img.onerror = () => {
+      if (!current()) return;
+      clearTimeout(photo.timer);
+      img.onload = img.onerror = null;
+      if (attempt < 2) {
+        photo.timer = setTimeout(() => {
+          if (current()) loadPhoto(slot, photo, attempt + 1);
+        }, attempt === 0 ? 750 : 2500);
+        return;
+      }
+      photo.failed = true;
+      console.warn(`Ideogram Box Editor: Image ${slot} failed after three attempts.`);
+      refreshImage();
+      draw();
+    };
+    photo.timer = setTimeout(() => {
+      if (current()) {
+        img.onerror();
+        img.removeAttribute("src");
+      }
+    }, 30000);
+    img.src = previewRequest(photo.url, attempt);
+  }
+
   function refreshImage() {
     if (retired) return;
     let changed = false;
@@ -1131,34 +1187,18 @@ function mountEditor(node, stateWidget, root) {
       const source = resolvePreview(input) || (queued?.input === input ? queued : null);
       const previous = photos.get(slot);
       if (!source?.url) {
+        clearTimeout(previous?.timer);
         if (photos.delete(slot)) changed = true;
         continue;
       }
       const { url, multiples } = source;
       if (previous?.url === url && previous.multiples.join() === multiples.join()) continue;
+      clearTimeout(previous?.timer);
       changed = true;
       zooms.delete(slot);
-      const img = new Image();
-      const photo = { img, url, multiples };
+      const photo = { url, multiples };
       photos.set(slot, photo);
-      img.onload = () => {
-        if (retired || photos.get(slot) !== photo) return;
-        photo.width = img.naturalWidth;
-        photo.height = img.naturalHeight;
-        for (const multiple of multiples) {
-          photo.width = Math.max(multiple, Math.floor(photo.width / multiple) * multiple);
-          photo.height = Math.max(multiple, Math.floor(photo.height / multiple) * multiple);
-        }
-        refreshImage();
-        draw();
-      };
-      img.onerror = () => {
-        if (retired || photos.get(slot) !== photo) return;
-        photo.failed = true;
-        refreshImage();
-        draw();
-      };
-      img.src = url;
+      loadPhoto(slot, photo);
     }
     const current = photos.get(view);
     const old = background;
@@ -1236,7 +1276,10 @@ function mountEditor(node, stateWidget, root) {
     showPreview(message) {
       for (const slot of ALL_SLOTS) {
         const name = slot === 1 ? "reference_preview" : `reference_preview_${slot}`;
-        if (message?.[name]?.[0]) queuedPreviews.set(slot, { input: inputAt(slot), url: imageUrl(message[name][0]), multiples: [] });
+        if (message?.[name]?.[0]) {
+          queuedPreviews.set(slot, { input: inputAt(slot), url: imageUrl(message[name][0]), multiples: [] });
+          if (photos.get(slot)?.failed) photos.delete(slot);
+        }
       }
       refreshImage();
     },
@@ -1248,6 +1291,7 @@ function mountEditor(node, stateWidget, root) {
       clearTimeout(inspectTimer);
       if (dialog.open) dialog.close();
       dialog.remove();
+      for (const photo of photos.values()) clearTimeout(photo.timer);
       photos.clear();
       observer.disconnect();
       visibility.disconnect();

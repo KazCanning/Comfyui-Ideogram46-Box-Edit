@@ -12,6 +12,8 @@ git clone https://github.com/KazCanning/Comfyui-Ideogram46-Box-Edit.git
 
 Restart ComfyUI, refresh the browser, and search for **Ideogram 4.6 Box Editor** under **image/editing**. Use a ComfyUI build that includes Ideogram 4.6 Snapback, Magic Prompt, and Set Reference Multi Latent. Keep only one copy of the node installed.
 
+The package also includes **Ideogram 4.6 • Crop from Edit Mask**, **Local Edit • Stitch to Original**, and **Local Edit • Instruction and Crop** under **image/editing**. If you installed the earlier standalone `custom_nodes/ideogram_local_edit.py`, move that file out of `custom_nodes` to avoid duplicate registrations.
+
 ## Example workflows
 
 Drag a JSON file into ComfyUI. Choose your own pictures in the **Load Image** nodes and adjust the example boxes to fit. The filenames are placeholders. No photos or model weights are bundled.
@@ -19,6 +21,7 @@ Drag a JSON file into ComfyUI. Choose your own pictures in the **Load Image** no
 | Workflow | Images to load | Try it |
 | --- | --- | --- |
 | [1 image](ExampleWorkflows/Ideogram-4.6-1-Image.json) | A desk with a lamp | Recolor the lamp matte teal. |
+| [Local edit](ExampleWorkflows/Ideogram-4.6-Box-Editor-Local.json) | One image | Draw an edit in Box Editor with **In mask** enabled. The mask selects one crop for all edits. Set **Fade px** to soften the blend back into the original. |
 | [2 images](ExampleWorkflows/Ideogram-4.6-2-Images.json) | A desk and a mug | Transfer the mug onto the desk. |
 | [3 images](ExampleWorkflows/Ideogram-4.6-3-Images.json) | A desk, a mug, and a plant | Position each object separately on the desk. |
 

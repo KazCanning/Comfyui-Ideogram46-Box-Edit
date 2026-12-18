@@ -7,6 +7,8 @@ import torch.nn.functional as F
 
 from comfy_api.latest import ComfyExtension, io, ui
 
+from .local_edit import BoxEditorCrop, LocalCrop, LocalStitch
+
 
 ACTIONS = {"move", "resize", "remove", "change", "add", "transfer", "replace", "recolor", "text", "protect"}
 DONOR_SLOTS = (2, 3, 4, 5)
@@ -722,7 +724,7 @@ class Ideogram46BoxEditor(io.ComfyNode):
 
 class Ideogram46BoxEditorExtension(ComfyExtension):
     async def get_node_list(self):
-        return [Ideogram46BoxEditor]
+        return [Ideogram46BoxEditor, BoxEditorCrop, LocalStitch, LocalCrop]
 
 
 async def comfy_entrypoint():
